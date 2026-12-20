@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import * as api from '../../server/crm.functions'
 import {
@@ -239,12 +239,15 @@ export function Contacts() {
 }
 
 function ImportPanel({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (r: ImportResult) => void }) {
+  const qc = useQueryClient()
   const [csv, setCsv] = useState('')
   const [optIn, setOptIn] = useState(false)
   const lines = csv.split('\n').filter((l) => l.trim()).length
 
   const add = useAction(async () => {
     const r = await api.importContacts({ data: { csv, optIn } })
+    // Tampilkan kontak baru seketika, sebelum refetch selesai.
+    qc.setQueryData<Awaited<ReturnType<typeof api.listContacts>>>(['contacts'], (old) => [...r.rows, ...(old ?? [])])
     setCsv('')
     setOptIn(false)
     onDone(r)

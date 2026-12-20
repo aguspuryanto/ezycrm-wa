@@ -31,7 +31,7 @@ export const importContacts = createServerFn({ method: 'POST' })
     }
     // kontak lama tidak ditimpa, supaya opt-out tidak batal
     const added = await db.insert(contacts).values(rows).onConflictDoNothing().returning()
-    return { added: added.length, duplicate: rows.length - added.length, invalid }
+    return { added: added.length, duplicate: rows.length - added.length, invalid, rows: added }
   })
 
 export const setOptIn = createServerFn({ method: 'POST' })

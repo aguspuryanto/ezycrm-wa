@@ -188,7 +188,9 @@ export function useAction<V>(fn: (v: V) => Promise<unknown>) {
   return useMutation({
     mutationFn: fn,
     onSettled: async () => {
-      await qc.invalidateQueries()
+      // Tandai semua data basi lalu ambil ulang yang sedang tampil, supaya tabel/daftar langsung terbarui.
+      await qc.invalidateQueries({ refetchType: 'none' })
+      await qc.refetchQueries({ type: 'active' })
     },
   })
 }
