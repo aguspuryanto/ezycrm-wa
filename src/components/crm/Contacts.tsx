@@ -19,10 +19,12 @@ import {
 
 const PAGE_SIZE = 20
 
+type ImportResult = Awaited<ReturnType<typeof api.importContacts>>
+
 export function Contacts() {
   const list = useQuery({ queryKey: ['contacts'], queryFn: () => api.listContacts() })
   const [panel, setPanel] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'in' | 'out'>('all')
   const [page, setPage] = useState(0)
@@ -112,11 +114,15 @@ export function Contacts() {
             {notice && (
               <div
                 role="status"
-                className="flex items-center justify-between gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
+                className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${
+                  notice.ok
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                    : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+                }`}
               >
                 <span className="flex items-center gap-2">
-                  <Icon name="check" className="h-5 w-5" />
-                  {notice}
+                  <Icon name={notice.ok ? 'check' : 'info'} className="h-5 w-5 shrink-0" />
+                  {notice.text}
                 </span>
                 <button type="button" aria-label="Tutup" onClick={() => setNotice(null)} className="cursor-pointer">
                   <Icon name="x" className="h-4 w-4" />
@@ -217,8 +223,11 @@ export function Contacts() {
       <ImportPanel
         open={panel}
         onClose={closePanel}
-        onDone={(n) => {
-          setNotice(`${n} kontak baru ditambahkan.`)
+        onDone={(r) => {
+          const parts = [`${r.added} kontak baru ditambahkan`]
+          if (r.duplicate) parts.push(`${r.duplicate} sudah terdaftar (dilewati)`)
+          if (r.invalid.length) parts.push(`${r.invalid.length} baris tidak valid`)
+          setNotice({ ok: r.added > 0, text: parts.join(' · ') + '.' })
           setPanel(false)
           setFilter('all')
           setSearch('')
@@ -229,16 +238,16 @@ export function Contacts() {
   )
 }
 
-function ImportPanel({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (added: number) => void }) {
+function ImportPanel({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (r: ImportResult) => void }) {
   const [csv, setCsv] = useState('')
   const [optIn, setOptIn] = useState(false)
   const lines = csv.split('\n').filter((l) => l.trim()).length
 
   const add = useAction(async () => {
-    const n = await api.importContacts({ data: { csv, optIn } })
+    const r = await api.importContacts({ data: { csv, optIn } })
     setCsv('')
     setOptIn(false)
-    onDone(n)
+    onDone(r)
   })
 
   return (
@@ -275,7 +284,7 @@ function ImportPanel({ open, onClose, onDone }: { open: boolean; onClose: () => 
           />
           <p className="mt-1.5 flex justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>
-              Satu kontak per baris: <code className="font-mono">Nama,Nomor</code>
+              Satu kontak per baris: <code className="font-mono">Nama,Nomor</code>. Bisa tempel dari Excel.
             </span>
             <span className="tabular-nums">{lines} baris</span>
           </p>

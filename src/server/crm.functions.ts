@@ -13,16 +13,25 @@ export const listContacts = createServerFn().handler(() =>
 export const importContacts = createServerFn({ method: 'POST' })
   .validator(z.object({ csv: z.string().max(200_000), optIn: z.boolean() }))
   .handler(async ({ data }) => {
-    const rows = data.csv.split('\n').flatMap((line) => {
-      const [name, raw] = line.split(',').map((s) => s.trim())
-      const phone = normalize(raw ?? '')
-      return name && /^[1-9]\d{7,14}$/.test(phone)
-        ? [{ name, phone, optedInAt: data.optIn ? new Date() : null }] : []
-    })
-    if (!rows.length) throw new Error('Tidak ada baris valid. Format: Nama,08123456789')
+    const invalid: string[] = []
+    const seen = new Map<string, { name: string; phone: string; optedInAt: Date | null }>()
+    for (const line of data.csv.split(/\r?\n/)) {
+      if (!line.trim()) continue
+      // Pemisah: koma, titik koma, atau tab (salinan Excel/Sheets).
+      // Nomor = kolom terakhir, nama = sisanya, jadi nama boleh mengandung koma.
+      const parts = line.split(/[,;\t]/).map((s) => s.trim()).filter(Boolean)
+      const phone = normalize(parts.pop() ?? '')
+      const name = parts.join(', ').replace(/^["']|["']$/g, '')
+      if (name && /^[1-9]\d{7,14}$/.test(phone)) seen.set(phone, { name, phone, optedInAt: data.optIn ? new Date() : null })
+      else invalid.push(line.trim())
+    }
+    const rows = [...seen.values()]
+    if (!rows.length) {
+      throw new Error(`Tidak ada baris valid. Format per baris: Nama,08123456789${invalid.length ? ` (contoh baris salah: "${invalid[0].slice(0, 60)}")` : ''}`)
+    }
     // kontak lama tidak ditimpa, supaya opt-out tidak batal
     const added = await db.insert(contacts).values(rows).onConflictDoNothing().returning()
-    return added.length
+    return { added: added.length, duplicate: rows.length - added.length, invalid }
   })
 
 export const setOptIn = createServerFn({ method: 'POST' })

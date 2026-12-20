@@ -37,7 +37,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
-      <body className="min-h-screen text-slate-900 antialiased dark:text-slate-100 [overflow-wrap:anywhere] selection:bg-emerald-500/20">
+      <body suppressHydrationWarning className="min-h-screen text-slate-900 antialiased dark:text-slate-100 [overflow-wrap:anywhere] selection:bg-emerald-500/20">
         {children}
         <TanStackDevtools
           config={{
